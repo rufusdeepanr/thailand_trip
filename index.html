@@ -56,6 +56,42 @@
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
 
+    /* ── FLOATING PARTICLES ── */
+    .particle {
+      position: absolute;
+      pointer-events: none;
+      z-index: 1;
+      opacity: 0;
+    }
+    @keyframes moveRight {
+      0%   { transform: translateX(0);    opacity: 0; }
+      10%  { opacity: 0.85; }
+      90%  { opacity: 0.85; }
+      100% { transform: translateX(110vw); opacity: 0; }
+    }
+    @keyframes moveLeft {
+      0%   { transform: translateX(0);     opacity: 0; }
+      10%  { opacity: 0.85; }
+      90%  { opacity: 0.85; }
+      100% { transform: translateX(-110vw); opacity: 0; }
+    }
+
+    /* ── SCROLL-IN ANIMATIONS ── */
+    .reveal {
+      opacity: 0;
+      transform: translateY(28px);
+      transition: opacity 0.55s ease, transform 0.55s ease;
+    }
+    .reveal.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* ── COUNTER ANIMATION ── */
+    .grand-total-amount {
+      transition: opacity 0.3s;
+    }
+
     body {
       font-family: var(--font);
       background: var(--cream);
@@ -1584,6 +1620,100 @@
   });
 
   buildGallery();
+
+  // ── FLOATING PARTICLES ──
+  function spawnParticle() {
+    const hero = document.querySelector('.hero');
+    if (!hero) return;
+
+    const isElephant = Math.random() > 0.5;
+    const el = document.createElement('div');
+    el.className = 'particle';
+    const size = 4.0 + Math.random() * 2.0;
+    const top = 15 + Math.random() * 65; // random vertical position in hero
+    const duration = 7 + Math.random() * 6;
+
+    if (isElephant) {
+      // Elephant: left to right, flipped to face right
+      el.innerHTML = '<span style="display:inline-block;transform:scaleX(-1)">🐘</span>';
+      el.style.cssText = `
+        left: 0px;
+        top: ${top}%;
+        font-size: ${size}rem;
+        animation: moveRight ${duration}s linear forwards;
+        opacity: 0;
+      `;
+    } else {
+      // Tuk-tuk: right to left, flipped to face left
+      el.innerHTML = '<span style="display:inline-block">🛺</span>';
+      el.style.cssText = `
+        left: calc(100% - ${size * 20}px);
+        top: ${top}%;
+        font-size: ${size}rem;
+        animation: moveLeft ${duration}s linear forwards;
+        opacity: 0;
+      `;
+    }
+
+    hero.appendChild(el);
+    setTimeout(() => el.remove(), duration * 1000);
+  }
+
+  // Spawn a few immediately on load
+  for (let i = 0; i < 4; i++) setTimeout(spawnParticle, i * 400);
+
+  // Spawn particles continuously while hero is visible
+  let particleInterval = setInterval(spawnParticle, 1800);
+  const heroObserver = new IntersectionObserver(entries => {
+    entries.forEach(e => {
+      if (e.isIntersecting) {
+        if (!particleInterval) particleInterval = setInterval(spawnParticle, 900);
+      } else {
+        clearInterval(particleInterval);
+        particleInterval = null;
+      }
+    });
+  });
+  heroObserver.observe(document.querySelector('.hero'));
+
+  // ── SCROLL REVEAL ──
+  document.querySelectorAll('.city-card, .flight-item, .day-card, .cat-row:not(.header), .grand-total-card').forEach(el => {
+    el.classList.add('reveal');
+  });
+
+  const revealObserver = new IntersectionObserver((entries) => {
+    entries.forEach((e, i) => {
+      if (e.isIntersecting) {
+        setTimeout(() => e.target.classList.add('visible'), i * 80);
+        revealObserver.unobserve(e.target);
+      }
+    });
+  }, { threshold: 0.1 });
+
+  document.querySelectorAll('.reveal').forEach(el => revealObserver.observe(el));
+
+  // ── ANIMATED COUNTER ──
+  function animateCounter(el, target, duration = 1800) {
+    const start = performance.now();
+    function update(now) {
+      const elapsed = now - start;
+      const progress = Math.min(elapsed / duration, 1);
+      const ease = 1 - Math.pow(1 - progress, 3);
+      el.textContent = '$' + (target * ease).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      if (progress < 1) requestAnimationFrame(update);
+    }
+    requestAnimationFrame(update);
+  }
+
+  // Trigger counter when Expenses tab is opened
+  const origSwitch = window.switchTab;
+  window.switchTab = function(name, btn) {
+    origSwitch(name, btn);
+    if (name === 'summary') {
+      const el = document.querySelector('.grand-total-amount');
+      if (el) animateCounter(el, 3170.46);
+    }
+  };
 </script>
 
 </body>
